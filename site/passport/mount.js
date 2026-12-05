@@ -117,9 +117,18 @@ export function mountPassports(options, env) {
       if (popup) popup.hidden = true;
       describe(null);
     } else if (id !== shown) {
-      const button = ask?.(anchor.record);
-      if (destroyed) return;
-      const markup = passportMarkup(anchor.record, { base, ask: button != null });
+      const requested = state;
+      // The page can remove a trigger or refresh its member while the hover timer is running.
+      const current = resolveTrigger(anchor.element);
+      if (destroyed || state !== requested) return;
+      if (!current || current.id !== id) {
+        feed('escape');
+        return;
+      }
+      const button = ask?.(current.record);
+      // Page callbacks can dismiss the card or focus a different trigger before returning.
+      if (destroyed || state !== requested) return;
+      const markup = passportMarkup(current.record, { base, ask: button != null });
       if (!popup) makePopup();
       popup.innerHTML = markup;
       article = popup.querySelector('.ppc');

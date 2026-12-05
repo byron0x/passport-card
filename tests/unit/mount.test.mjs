@@ -150,3 +150,36 @@ test('a malformed badge beyond the displayed pair does not turn a press into a p
   assert.equal(buttons.get('mira').getAttribute('aria-describedby'), pop.getAttribute('id'));
   handle.destroy();
 });
+
+test('a page callback can dismiss the pending card before it is painted', () => {
+  const { document, window, stage } = makeStage();
+  const root = document.body.appendChild(document.createElement('main'));
+  const trigger = addList(document, root, board).get('ada');
+  const ask = () => {
+    stage.key(trigger, 'Escape');
+    return null;
+  };
+  const handle = mountPassports({ root, member: lookup, ask, open() {} }, { document, window });
+  stage.focus(trigger);
+  assert.equal(stage.writes.length, 0);
+  assert.equal(trigger.hasAttribute('aria-describedby'), false);
+  assert.equal(stage.timerCount(), 0);
+  handle.destroy();
+});
+
+test('a member removed before the hover deadline is skipped and the next hover still works', () => {
+  const { document, window, stage } = makeStage();
+  const root = document.body.appendChild(document.createElement('main'));
+  const buttons = addList(document, root, board);
+  const live = new Map(members.map(member => [member.name, { ...member }]));
+  const handle = mountPassports({ root, member: name => live.get(name) ?? null, open() {} }, { document, window });
+  stage.pointTo(buttons.get('ada'));
+  live.delete('ada');
+  stage.advance(150);
+  assert.equal(stage.writes.length, 0);
+  assert.equal(stage.timerCount(), 0);
+  stage.pointTo(buttons.get('mira'));
+  stage.advance(150);
+  assert.equal(document.body.querySelector('.ppc').getAttribute('data-name'), 'mira');
+  handle.destroy();
+});
