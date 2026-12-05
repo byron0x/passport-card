@@ -3,7 +3,9 @@ import { placeCard } from './place.js';
 import { nextIntent, startIntent } from './intent.js';
 
 function validateOptions(options) {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be a record');
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('options must be a record');
+  }
   const { root, member, ask, open, base = '' } = options;
   if (!root || typeof root !== 'object') throw new TypeError('root must be an element');
   if (typeof member !== 'function') throw new TypeError('member must be a function');
@@ -29,10 +31,10 @@ function leanCoordinate(point, start, size) {
 }
 
 /** Mount one delegated passport controller and return its matching teardown. */
-export function mountPassports(options, env = globalThis) {
+export function mountPassports(options, env) {
   validateOptions(options);
   const { root, member, ask, open, base = '' } = options;
-  const { document, window } = env;
+  const { document: doc, window: win } = env ?? { document, window };
   const removals = [];
   let state = startIntent();
   let popup = null;
@@ -79,13 +81,13 @@ export function mountPassports(options, env = globalThis) {
     return { id, element, record };
   }
 
-  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function makePopup() {
-    popup = document.createElement('div');
+    popup = doc.createElement('div');
     popup.classList.add('ppc-pop');
-    popup.setAttribute('id', unusedId(document));
+    popup.setAttribute('id', unusedId(doc));
     popup.hidden = true;
-    document.body.appendChild(popup);
+    doc.body.appendChild(popup);
     listen(popup, 'pointerover', e => {
       if (shown && e.pointerType !== 'touch' && !popup.contains(e.relatedTarget)) feed('card');
     });
@@ -128,7 +130,7 @@ export function mountPassports(options, env = globalThis) {
       popup.hidden = false;
       const placement = placeCard({
         trigger: anchor.element.getBoundingClientRect(), card: popup.getBoundingClientRect(),
-        view: { width: window.innerWidth, height: window.innerHeight },
+        view: { width: win.innerWidth, height: win.innerHeight },
       });
       popup.style.setProperty('left', placement.left + 'px');
       popup.style.setProperty('top', placement.top + 'px');
@@ -140,15 +142,15 @@ export function mountPassports(options, env = globalThis) {
 
   function feed(type, id) {
     if (destroyed) return;
-    const result = nextIntent(state, { type, id, at: window.performance.now() });
+    const result = nextIntent(state, { type, id, at: win.performance.now() });
     state = result.state;
-    if (timer !== null) window.clearTimeout(timer);
+    if (timer !== null) win.clearTimeout(timer);
     timer = null;
     if (result.open !== null) open({ name: result.open, card: shown === result.open ? article : null });
     if (destroyed || state !== result.state) return;
     display(result.show);
     if (!destroyed && state === result.state && result.wake !== null) {
-      timer = window.setTimeout(() => feed('tick'), Math.max(0, result.wake - window.performance.now()));
+      timer = win.setTimeout(() => feed('tick'), Math.max(0, result.wake - win.performance.now()));
     }
   }
 
@@ -168,7 +170,7 @@ export function mountPassports(options, env = globalThis) {
     const hit = resolveTrigger(e.target);
     if (hit && !hit.element.contains(e.relatedTarget)) feed('leave');
   });
-  listen(document, 'pointerdown', e => {
+  listen(doc, 'pointerdown', e => {
     if (e.pointerType !== 'touch') touchFocus = false;
     else if (root.contains(e.target)) touchFocus = true;
   }, true);
@@ -183,18 +185,18 @@ export function mountPassports(options, env = globalThis) {
   listen(root, 'keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') fromTrigger(e, 'press');
   });
-  listen(document, 'keydown', e => {
+  listen(doc, 'keydown', e => {
     touchFocus = false;
     if (e.key === 'Escape') feed('escape');
   });
-  listen(window, 'scroll', () => feed('scroll'), true);
+  listen(win, 'scroll', () => feed('scroll'), true);
 
   return {
     destroy() {
       if (destroyed) return;
       destroyed = true;
       for (const remove of removals) remove();
-      if (timer !== null) window.clearTimeout(timer);
+      if (timer !== null) win.clearTimeout(timer);
       describe(null);
       popup?.remove();
     },
